@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dify Speech Chatbot</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            width: 100%;
+            max-width: 600px;
+            padding: 30px;
+        }
+        
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 10px;
+        }
+        
+        .subtitle {
+            text-align: center;
+            color: #666;
+            font-size: 14px;
+            margin-bottom: 30px;
+        }
+        
+        .chat-box {
+            background: #f5f5f5;
+            border-radius: 10px;
+            padding: 20px;
+            min-height: 300px;
+            max-height: 400px;
+            overflow-y: auto;
+            margin-bottom: 20px;
+        }
+        
+        .message {
+            margin-bottom: 15px;
+            padding: 12px 16px;
+            border-radius: 10px;
+            animation: fadeIn 0.3s ease;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .user-message {
+            background: #e3f2fd;
+            border-left: 4px solid #2196f3;
+            margin-left: 20%;
+        }
+        
+        .ai-message {
+            background: #f3e5f5;
+            border-left: 4px solid #9c27b0;
+            margin-right: 20%;
+        }
+        
+        .message-label {
+            font-size: 12px;
+            font-weight: bold;
+            color: #666;
+            margin-bottom: 5px;
+        }
+        
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        
+        button {
+            flex: 1;
+            padding: 15px;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: bold;
+        }
+        
+        .record-btn {
+            background: #f44336;
+            color: white;
+        }
+        
+        .record-btn:hover {
+            background: #d32f2f;
+        }
+        
+        .record-btn.recording {
+            animation: pulse 1s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.02); }
+        }
+        
+        .send-btn {
+            background: #4caf50;
+            color: white;
+        }
+        
+        .send-btn:hover {
+            background: #388e3c;
+        }
+        
+        .input-group {
+            display: flex;
+            gap: 10px;
+        }
+        
+        input[type="text"] {
+            flex: 1;
+            padding: 15px;
+            border: 2px solid #ddd;
+            border-radius: 10px;
+            font-size: 16px;
+            outline: none;
+            transition: border-color 0.3s;
+        }
+        
+        input[type="text"]:focus {
+            border-color: #667eea;
+        }
+        
+        .status {
+            text-align: center;
+            padding: 10px;
+            border-radius: 5px;
+            margin-bottom: 10px;
+            font-size: 14px;
+        }
+        
+        .status.recording {
+            background: #ffebee;
+            color: #c62828;
+        }
+        
+        .status.processing {
+            background: #fff3e0;
+            color: #e65100;
+        }
+        
+        .status.idle {
+            background: #e8f5e9;
+            color: #2e7d32;
+        }
+        
+        audio {
+            width: 100%;
+            margin-top: 10px;
+        }
+        
+        .config-section {
+            background: #fafafa;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .config-section h3 {
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 10px;
+        }
+        
+        .config-section input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            margin-bottom: 10px;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🤖 Dify Speech Chatbot</h1>
+        <p class="subtitle">实时语音对话机器人 | 基于 Dashscope + Dify</p>
+        
+        <div class="config-section">
+            <h3>⚙️ API 配置</h3>
+            <input type="password" id="dashscopeKey" placeholder="Dashscope API Key">
+            <input type="password" id="difyKey" placeholder="Dify API Key">
+            <input type="text" id="difyAppId" placeholder="Dify App ID">
+        </div>
+        
+        <div class="chat-box" id="chatBox">
+            <div class="message ai-message">
+                <div class="message-label">AI 助手</div>
+                <div class="message-content">你好！我是语音助手，请点击麦克风开始说话，或者输入文字聊天。</div>
+            </div>
+        </div>
+        
+        <div class="status idle" id="status">🟢 等待输入</div>
+        
+        <div class="controls">
+            <button class="record-btn" id="recordBtn" onclick="toggleRecording()">
+                🎙️ 开始录音
+            </button>
+        </div>
+        
+        <div class="input-group">
+            <input type="text" id="textInput" placeholder="输入文字消息..." onkeypress="handleKeyPress(event)">
+            <button class="send-btn" onclick="sendTextMessage()">发送</button>
+        </div>
+    </div>
+    
+    <script>
+        const socket = io();
+        let isRecording = false;
+        
+        // 状态更新
+        socket.on("status", (data) => {
+            console.log("Status:", data.message);
+        });
+        
+        socket.on("recording_started", () => {
+            updateStatus("🔴 正在录音...", "recording");
+        });
+        
+        socket.on("recording_stopped", (data) => {
+            updateStatus("🟡 处理中...", "processing");
+            processAudio(data.audio);
+        });
+        
+        socket.on("ai_response", (data) => {
+            addMessage("ai", data.text);
+        });
+        
+        socket.on("ai_audio", (data) => {
+            playAudio(data.audio);
+            updateStatus("🟢 等待输入", "idle");
+        });
+        
+        socket.on("error", (data) => {
+            alert("错误: " + data.message);
+            updateStatus("🟢 等待输入", "idle");
+        });
+        
+        function updateStatus(message, type) {
+            const status = document.getElementById("status");
+            status.textContent = message;
+            status.className = "status " + type;
+        }
+        
+        function addMessage(role, content) {
+            const chatBox = document.getElementById("chatBox");
+            const messageDiv = document.createElement("div");
+            messageDiv.className = `message ${role}-message`;
+            messageDiv.innerHTML = `
+                <div class="message-label">${role === "user" ? "👤 你" : "🤖 AI 助手"}</div>
+                <div class="message-content">${content}</div>
+            `;
+            chatBox.appendChild(messageDiv);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+        
+        function toggleRecording() {
+            const btn = document.getElementById("recordBtn");
+            
+            if (isRecording) {
+                socket.emit("stop_recording");
+                btn.textContent = "🎙️ 开始录音";
+                btn.classList.remove("recording");
+            } else {
+                socket.emit("start_recording");
+                btn.textContent = "🛑 停止录音";
+                btn.classList.add("recording");
+            }
+            
+            isRecording = !isRecording;
+        }
+        
+        async function processAudio(audioData) {
+            // 语音识别 + 对话 + 语音合成
+            // 这里可以添加音频处理逻辑
+        }
+        
+        function playAudio(audioBase64) {
+            const chatBox = document.getElementById("chatBox");
+            const audioDiv = document.createElement("div");
+            audioDiv.className = "message ai-message";
+            audioDiv.innerHTML = `
+                <div class="message-label">🤖 AI 助手 (语音)</div>
+                <audio controls src="data:audio/wav;base64,${audioBase64}"></audio>
+            `;
+            chatBox.appendChild(audioDiv);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+        
+        function handleKeyPress(event) {
+            if (event.key === "Enter") {
+                sendTextMessage();
+            }
+        }
+        
+        async function sendTextMessage() {
+            const input = document.getElementById("textInput");
+            const text = input.value.trim();
+            
+            if (!text) return;
+            
+            addMessage("user", text);
+            input.value = "";
+            updateStatus("🟡 处理中...", "processing");
+            
+            try {
+                const response = await fetch("/api/chat", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ query: text })
+                });
+                
+                const data = await response.json();
+                
+                if (data.error) {
+                    alert("错误: " + data.error);
+                } else {
+                    addMessage("ai", data.text);
+                    playAudio(data.audio);
+                }
+            } catch (error) {
+                alert("请求失败: " + error);
+            }
+            
+            updateStatus("🟢 等待输入", "idle");
+        }
+    </script>
+</body>
+</html>

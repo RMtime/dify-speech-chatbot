@@ -1,0 +1,49 @@
+# Dify Speech Chatbot Configuration
+
+app:
+  name: "Dify Speech Chatbot"
+  debug: false
+  host: "0.0.0.0"
+  port: 8501
+
+# Dashscope Configuration
+dashscope:
+  api_key: "${DASHSCOPE_API_KEY}"
+  
+  # Speech-to-Text (STT) - 使用 Paraformer
+  stt:
+    model: "paraformer-v2"  # 也支持: sensevoice-v1
+    format: "wav"
+    sample_rate: 16000
+    language_hints: ["zh", "en"]
+  
+  # Text-to-Speech (TTS) - 使用 CosyVoice
+  tts:
+    model: "cosyvoice-v2"  # 也支持: cosyvoice-v1
+    voice: "azure_male_shaanxi"  # 可选: azure_female_shaanxi, azure_male_shaanxi, etc.
+    speed_ratio: 1.0
+    pitch_ratio: 1.0
+    volume_ratio: 1.0
+    sample_rate: 22050
+    format: "wav"  # mp3, wav, pcm
+
+# Dify Configuration
+dify:
+  api_key: "${DIFY_API_KEY}"
+  base_url: "${DIFY_BASE_URL}"
+  app_id: "${DIFY_APP_ID}"
+  timeout: 30
+  max_retries: 3
+
+# Audio Configuration
+audio:
+  sample_rate: 16000
+  channels: 1
+  chunk_size: 1024
+  format: "pcm"
+
+# WebSocket Configuration  
+websocket:
+  ping_interval: 30
+  ping_timeout: 10
+  max_size: 16777216  # 16MB
